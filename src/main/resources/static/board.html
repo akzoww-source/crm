@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Доска сделок</title>
+    <button onclick="logout()">Выйти</button>
     <style>
         body { font-family: sans-serif; margin: 0; padding: 20px; background: #f3f4f6; }
         h1 { margin-top: 0; }
@@ -29,8 +30,12 @@
       { key: 'CLOSED', title: 'Закрыта' }
     ];
 
-    async function load() {
+      async function load() {
       const response = await fetch('/api/deals');
+      if (response.redirected) {
+        location.href = '/login';
+        return;
+      }
       const deals = await response.json();
       render(deals);
     }
@@ -95,8 +100,18 @@
     }
 
     async function move(id, status) {
-      await fetch('/api/deals/' + id + '/status?status=' + status, { method: 'PATCH' });
+            await fetch('/api/deals/' + id + '/status?status=' + status, { method: 'PATCH', headers: csrfHeaders() });
       load();
+    }
+
+    function csrfHeaders() {
+      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
+    }
+
+    async function logout() {
+      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
+      location.href = '/login';
     }
     async function setAmount(id) {
       const value = prompt('Сумма сделки в тенге:');
@@ -108,7 +123,7 @@
         alert('Введите число, например 150000');
         return;
       }
-      await fetch('/api/deals/' + id + '/amount?amount=' + amount, { method: 'PATCH' });
+            await fetch('/api/deals/' + id + '/amount?amount=' + amount, { method: 'PATCH', headers: csrfHeaders() });
       load();
     }
     load();
