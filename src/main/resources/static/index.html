@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Оставить заявку</title>
+    <style>
+        body { font-family: sans-serif; max-width: 420px; margin: 40px auto; padding: 0 16px; }
+        input, textarea, button { width: 100%; padding: 10px; margin: 6px 0 14px; box-sizing: border-box; font-size: 16px; }
+        button { background: #2d6cdf; color: white; border: none; border-radius: 6px; cursor: pointer; }
+        #result { margin-top: 12px; font-weight: bold; }
+    </style>
+</head>
+<body>
+<h1>Оставить заявку</h1>
+<label>Имя</label>
+<input id="name" placeholder="Как к вам обращаться">
+<label>Телефон</label>
+<input id="phone" placeholder="+7 ...">
+<label>Что нужно</label>
+<textarea id="message" rows="3"></textarea>
+<button onclick="send()">Отправить</button>
+<div id="result"></div>
+
+<script>
+    async function send() {
+      const body = {
+        name: document.getElementById('name').value,
+        phone: document.getElementById('phone').value,
+        message: document.getElementById('message').value,
+        source: 'Сайт'
+      };
+      const response = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const result = document.getElementById('result');
+      if (response.ok) {
+        result.textContent = 'Спасибо! Мы скоро свяжемся с вами.';
+      } else {
+        result.textContent = 'Не получилось отправить. Проверьте, что заполнено имя.';
+      }
+    }
+</script>
+</body>
+</html>
