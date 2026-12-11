@@ -77,7 +77,16 @@
             forward.onclick = () => move(deal.id, STAGES[index + 1].key);
             card.appendChild(forward);
           }
+          const amountButton = document.createElement('button');
+          amountButton.textContent = 'Сумма';
+          amountButton.onclick = () => setAmount(deal.id);
+          card.appendChild(amountButton);
 
+          const invoiceLink = document.createElement('a');
+          invoiceLink.textContent = 'Счёт';
+          invoiceLink.href = '/invoice.html?id=' + deal.id;
+          invoiceLink.target = '_blank';
+          card.appendChild(invoiceLink);
           column.appendChild(card);
         });
 
@@ -89,7 +98,19 @@
       await fetch('/api/deals/' + id + '/status?status=' + status, { method: 'PATCH' });
       load();
     }
-
+    async function setAmount(id) {
+      const value = prompt('Сумма сделки в тенге:');
+      if (value === null) {
+        return;
+      }
+      const amount = Number(value.replace(/\s/g, '').replace(',', '.'));
+      if (!Number.isFinite(amount) || amount < 0) {
+        alert('Введите число, например 150000');
+        return;
+      }
+      await fetch('/api/deals/' + id + '/amount?amount=' + amount, { method: 'PATCH' });
+      load();
+    }
     load();
 </script>
 </body>

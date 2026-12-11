@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -29,6 +30,12 @@ public class DealController {
         return repository.findAll();
     }
 
+    @GetMapping("/{id}")
+    public Deal one(@PathVariable Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));
+    }
+
     @PostMapping
     public Deal create(@Valid @RequestBody Deal deal) {
         return repository.save(deal);
@@ -39,6 +46,17 @@ public class DealController {
         Deal deal = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));
         deal.setStatus(status);
+        return repository.save(deal);
+    }
+
+    @PatchMapping("/{id}/amount")
+    public Deal changeAmount(@PathVariable Long id, @RequestParam BigDecimal amount) {
+        if (amount.signum() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Сумма не может быть отрицательной");
+        }
+        Deal deal = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));
+        deal.setAmount(amount);
         return repository.save(deal);
     }
 }

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Счёт</title>
+    <style>
+        body { font-family: sans-serif; max-width: 720px; margin: 30px auto; padding: 0 16px; color: #111; }
+        h1 { margin-bottom: 4px; }
+        .muted { color: #555; }
+        .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 24px 0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border: 1px solid #999; padding: 8px; text-align: left; }
+        .total { text-align: right; font-size: 20px; font-weight: bold; margin-top: 16px; }
+        button { padding: 10px 16px; font-size: 16px; margin-top: 24px; cursor: pointer; }
+        #message { color: #b00020; font-weight: bold; }
+        @media print { button, #message:empty { display: none; } }
+    </style>
+</head>
+<body>
+<div id="message"></div>
+<div id="invoice" hidden>
+    <h1 id="number"></h1>
+    <div class="muted" id="date"></div>
+
+    <div class="parties">
+        <div>
+            <strong>Исполнитель</strong>
+            <div id="sellerName"></div>
+            <div id="sellerContacts" class="muted"></div>
+        </div>
+        <div>
+            <strong>Плательщик</strong>
+            <div id="clientName"></div>
+            <div id="clientPhone" class="muted"></div>
+        </div>
+    </div>
+
+    <table>
+        <thead><tr><th>Наименование</th><th>Сумма</th></tr></thead>
+        <tbody><tr><td id="item"></td><td id="amount"></td></tr></tbody>
+    </table>
+    <div class="total" id="total"></div>
+    <p class="muted">Образец счёта для демонстрации. Реквизиты и форма не заменяют официальный документ.</p>
+</div>
+<button onclick="window.print()">Скачать PDF</button>
+
+<script>
+    const SELLER = {
+      name: 'Название вашей компании',
+      contacts: 'Караганда · тел. укажите свой · email укажите свой'
+    };
+
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id');
+
+    function money(value) {
+      return Number(value).toLocaleString('ru-RU') + ' ₸';
+    }
+
+    async function load() {
+      const message = document.getElementById('message');
+      if (!id) {
+        message.textContent = 'Не указан номер сделки.';
+        return;
+      }
+      const response = await fetch('/api/deals/' + encodeURIComponent(id));
+      if (!response.ok) {
+        message.textContent = 'Сделка не найдена.';
+        return;
+      }
+      const deal = await response.json();
+      if (!deal.amount) {
+        message.textContent = 'У сделки нет суммы. Вернитесь на доску и нажмите «Сумма».';
+        return;
+      }
+
+      document.getElementById('number').textContent = 'Счёт № ' + String(deal.id).padStart(4, '0');
+      document.getElementById('date').textContent = 'от ' + new Date().toLocaleDateString('ru-RU');
+      document.getElementById('sellerName').textContent = SELLER.name;
+      document.getElementById('sellerContacts').textContent = SELLER.contacts;
+      document.getElementById('clientName').textContent = deal.client.name;
+      document.getElementById('clientPhone').textContent = deal.client.phone || '';
+      document.getElementById('item').textContent = deal.title;
+      document.getElementById('amount').textContent = money(deal.amount);
+      document.getElementById('total').textContent = 'Итого к оплате: ' + money(deal.amount);
+      document.getElementById('invoice').hidden = false;
+    }
+
+    load();
+</script>
+</body>
+</html>
