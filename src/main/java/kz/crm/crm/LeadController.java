@@ -10,25 +10,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/leads")
 public class LeadController {
 
-    private final ClientRepository clientRepository;
-    private final DealRepository dealRepository;
+    private final LeadService leadService;
 
-    public LeadController(ClientRepository clientRepository, DealRepository dealRepository) {
-        this.clientRepository = clientRepository;
-        this.dealRepository = dealRepository;
+    public LeadController(LeadService leadService) {
+        this.leadService = leadService;
     }
 
     @PostMapping
     public Deal receive(@Valid @RequestBody LeadRequest request) {
-        Client client = new Client();
-        client.setName(request.name());
-        client.setPhone(request.phone());
-        client.setSource(request.source() != null ? request.source() : "Сайт");
-        clientRepository.save(client);
-
-        Deal deal = new Deal();
-        deal.setTitle(request.message() != null ? request.message() : "Новая заявка");
-        deal.setClient(client);
-        return dealRepository.save(deal);
+        return leadService.createLead(request.name(), request.phone(), request.message(), request.source());
     }
 }
