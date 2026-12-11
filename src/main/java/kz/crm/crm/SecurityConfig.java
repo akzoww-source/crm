@@ -31,7 +31,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/error").permitAll()
+                        .requestMatchers("/", "/index.html", "/error", "/ortak.css").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/leads").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form.defaultSuccessUrl("/board.html", true).permitAll())

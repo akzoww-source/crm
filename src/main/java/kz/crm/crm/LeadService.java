@@ -21,7 +21,8 @@ public class LeadService {
         clientRepository.save(client);
 
         Deal deal = new Deal();
-        deal.setTitle(message != null ? message : "Новая заявка");
+        String title = message != null ? message : "Новая заявка";
+        deal.setTitle(title.length() <= 200 ? title : title.substring(0, 200));
         deal.setClient(client);
         return dealRepository.save(deal);
     }

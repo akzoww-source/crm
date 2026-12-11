@@ -3,24 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Доска сделок</title>
-    <button onclick="logout()">Выйти</button>
+    <title>Сделки · Ortak</title>
+    <link rel="stylesheet" href="/ortak.css">
     <style>
-        body { font-family: sans-serif; margin: 0; padding: 20px; background: #f3f4f6; }
-        h1 { margin-top: 0; }
-        #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-        .column { background: #e5e7eb; border-radius: 8px; padding: 10px; min-height: 200px; }
-        .column h2 { font-size: 16px; margin: 0 0 10px; }
-        .card { background: white; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
-        .card .title { font-weight: bold; }
-        .card .meta { font-size: 13px; color: #555; margin: 4px 0; }
-        .card button { margin-right: 6px; padding: 4px 8px; cursor: pointer; }
-        @media (max-width: 800px) { #board { grid-template-columns: 1fr; } }
+        #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: start; }
+        .column { background: var(--in); border-radius: 12px; padding: 12px; min-height: 160px; }
+        .column h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
+        .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+        .card .title { font-weight: 600; overflow-wrap: anywhere; }
+        .card .meta { font-size: 13px; color: var(--muted); margin: 4px 0 10px; }
+        .card .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .empty { color: var(--muted); font-size: 14px; }
+        @media (max-width: 900px) { #board { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
-<h1>Доска сделок</h1>
-<div id="board"></div>
+<nav class="topbar">
+    <span class="brand">Ortak</span>
+    <a href="/inbox.html">Диалоги</a>
+    <a href="/board.html" class="current">Сделки</a>
+    <a href="/analytics.html">Аналитика</a>
+    <span class="spacer"></span>
+    <button class="btn" onclick="logout()">Выйти</button>
+</nav>
+
+<main class="page">
+    <div id="board"></div>
+</main>
 
 <script>
     const STAGES = [
@@ -30,14 +39,31 @@
       { key: 'CLOSED', title: 'Закрыта' }
     ];
 
-      async function load() {
+    function csrfHeaders() {
+      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
+    }
+
+    async function logout() {
+      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
+      location.href = '/login';
+    }
+
+    async function load() {
       const response = await fetch('/api/deals');
       if (response.redirected) {
         location.href = '/login';
         return;
       }
-      const deals = await response.json();
-      render(deals);
+      render(await response.json());
+    }
+
+    function button(text, onclick) {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = text;
+      b.onclick = onclick;
+      return b;
     }
 
     function render(deals) {
@@ -50,8 +76,15 @@
 
         const inStage = deals.filter(d => d.status === stage.key);
         const heading = document.createElement('h2');
-        heading.textContent = stage.title + ' (' + inStage.length + ')';
+        heading.textContent = stage.title + ' · ' + inStage.length;
         column.appendChild(heading);
+
+        if (inStage.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'Пока пусто';
+          column.appendChild(empty);
+        }
 
         inStage.forEach(deal => {
           const card = document.createElement('div');
@@ -70,28 +103,25 @@
           meta.textContent = clientName + source + amount;
           card.appendChild(meta);
 
+          const actions = document.createElement('div');
+          actions.className = 'actions';
           if (index > 0) {
-            const back = document.createElement('button');
-            back.textContent = '←';
-            back.onclick = () => move(deal.id, STAGES[index - 1].key);
-            card.appendChild(back);
+            actions.appendChild(button('←', () => move(deal.id, STAGES[index - 1].key)));
           }
           if (index < STAGES.length - 1) {
-            const forward = document.createElement('button');
-            forward.textContent = '→';
-            forward.onclick = () => move(deal.id, STAGES[index + 1].key);
-            card.appendChild(forward);
+            actions.appendChild(button('→', () => move(deal.id, STAGES[index + 1].key)));
           }
-          const amountButton = document.createElement('button');
-          amountButton.textContent = 'Сумма';
-          amountButton.onclick = () => setAmount(deal.id);
-          card.appendChild(amountButton);
+          actions.appendChild(button('Сумма', () => setAmount(deal.id)));
 
-          const invoiceLink = document.createElement('a');
-          invoiceLink.textContent = 'Счёт';
-          invoiceLink.href = '/invoice.html?id=' + deal.id;
-          invoiceLink.target = '_blank';
-          card.appendChild(invoiceLink);
+          const invoice = document.createElement('a');
+          invoice.className = 'btn';
+          invoice.textContent = 'Счёт';
+          invoice.href = '/invoice.html?id=' + deal.id;
+          invoice.target = '_blank';
+          invoice.rel = 'noopener';
+          actions.appendChild(invoice);
+
+          card.appendChild(actions);
           column.appendChild(card);
         });
 
@@ -100,19 +130,14 @@
     }
 
     async function move(id, status) {
-            await fetch('/api/deals/' + id + '/status?status=' + status, { method: 'PATCH', headers: csrfHeaders() });
+      const response = await fetch('/api/deals/' + id + '/status?status=' + status,
+        { method: 'PATCH', headers: csrfHeaders() });
+      if (!response.ok) {
+        alert('Не удалось перенести сделку');
+      }
       load();
     }
 
-    function csrfHeaders() {
-      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
-    }
-
-    async function logout() {
-      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
-      location.href = '/login';
-    }
     async function setAmount(id) {
       const value = prompt('Сумма сделки в тенге:');
       if (value === null) {
@@ -123,9 +148,14 @@
         alert('Введите число, например 150000');
         return;
       }
-            await fetch('/api/deals/' + id + '/amount?amount=' + amount, { method: 'PATCH', headers: csrfHeaders() });
+      const response = await fetch('/api/deals/' + id + '/amount?amount=' + amount,
+        { method: 'PATCH', headers: csrfHeaders() });
+      if (!response.ok) {
+        alert('Не удалось сохранить сумму');
+      }
       load();
     }
+
     load();
 </script>
 </body>

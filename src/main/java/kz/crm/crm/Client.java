@@ -1,5 +1,6 @@
 package kz.crm.crm;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -20,6 +21,9 @@ public class Client {
 
     private String source;
 
+    @Column(unique = true)
+    private Long telegramChatId;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -31,4 +35,7 @@ public class Client {
 
     public String getSource() { return source; }
     public void setSource(String source) { this.source = source; }
+
+    public Long getTelegramChatId() { return telegramChatId; }
+    public void setTelegramChatId(Long telegramChatId) { this.telegramChatId = telegramChatId; }
 }
