@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Доска сделок</title>
+    <style>
+        body { font-family: sans-serif; margin: 0; padding: 20px; background: #f3f4f6; }
+        h1 { margin-top: 0; }
+        #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        .column { background: #e5e7eb; border-radius: 8px; padding: 10px; min-height: 200px; }
+        .column h2 { font-size: 16px; margin: 0 0 10px; }
+        .card { background: white; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+        .card .title { font-weight: bold; }
+        .card .meta { font-size: 13px; color: #555; margin: 4px 0; }
+        .card button { margin-right: 6px; padding: 4px 8px; cursor: pointer; }
+        @media (max-width: 800px) { #board { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<h1>Доска сделок</h1>
+<div id="board"></div>
+
+<script>
+    const STAGES = [
+      { key: 'NEW', title: 'Новая' },
+      { key: 'IN_PROGRESS', title: 'В работе' },
+      { key: 'PAID', title: 'Оплачена' },
+      { key: 'CLOSED', title: 'Закрыта' }
+    ];
+
+    async function load() {
+      const response = await fetch('/api/deals');
+      const deals = await response.json();
+      render(deals);
+    }
+
+    function render(deals) {
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+
+      STAGES.forEach((stage, index) => {
+        const column = document.createElement('div');
+        column.className = 'column';
+
+        const inStage = deals.filter(d => d.status === stage.key);
+        const heading = document.createElement('h2');
+        heading.textContent = stage.title + ' (' + inStage.length + ')';
+        column.appendChild(heading);
+
+        inStage.forEach(deal => {
+          const card = document.createElement('div');
+          card.className = 'card';
+
+          const title = document.createElement('div');
+          title.className = 'title';
+          title.textContent = deal.title;
+          card.appendChild(title);
+
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          const clientName = deal.client ? deal.client.name : '—';
+          const source = deal.client && deal.client.source ? ' · ' + deal.client.source : '';
+          const amount = deal.amount ? ' · ' + Number(deal.amount).toLocaleString('ru-RU') + ' ₸' : '';
+          meta.textContent = clientName + source + amount;
+          card.appendChild(meta);
+
+          if (index > 0) {
+            const back = document.createElement('button');
+            back.textContent = '←';
+            back.onclick = () => move(deal.id, STAGES[index - 1].key);
+            card.appendChild(back);
+          }
+          if (index < STAGES.length - 1) {
+            const forward = document.createElement('button');
+            forward.textContent = '→';
+            forward.onclick = () => move(deal.id, STAGES[index + 1].key);
+            card.appendChild(forward);
+          }
+
+          column.appendChild(card);
+        });
+
+        board.appendChild(column);
+      });
+    }
+
+    async function move(id, status) {
+      await fetch('/api/deals/' + id + '/status?status=' + status, { method: 'PATCH' });
+      load();
+    }
+
+    load();
+</script>
+</body>
+</html>
