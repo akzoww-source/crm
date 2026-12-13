@@ -1,5 +1,6 @@
 package kz.crm.crm;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,8 +23,9 @@ public class AnalyticsController {
     }
 
     @GetMapping
-    public Map<String, Object> summary() {
-        List<Deal> deals = dealRepository.findAll();
+    public Map<String, Object> summary(@AuthenticationPrincipal CrmUserDetails me) {
+        Long companyId = me.getCompanyId();
+        List<Deal> deals = dealRepository.findAllByCompanyId(companyId);
 
         Map<String, Long> bySource = new LinkedHashMap<>();
         for (Deal deal : deals) {
@@ -48,7 +50,7 @@ public class AnalyticsController {
         }
 
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("totalClients", clientRepository.count());
+        result.put("totalClients", clientRepository.countByCompanyId(companyId));
         result.put("totalDeals", deals.size());
         result.put("bySource", bySource);
         result.put("byStatus", byStatus);

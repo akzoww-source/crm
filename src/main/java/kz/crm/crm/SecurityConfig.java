@@ -28,9 +28,10 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/error", "/ortak.css",
-                                "/login.html", "/register.html", "/actuator/health/**").permitAll()
+                        .requestMatchers("/", "/index.html", "/error", "/ortak.css", "/login.html",
+                                "/register.html", "/form.html", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/leads", "/api/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/leads/company").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")

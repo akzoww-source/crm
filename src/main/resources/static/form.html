@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Оставить заявку</title>
+    <link rel="stylesheet" href="/ortak.css">
+    <style>
+        body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--line);
+                border-radius: 16px; padding: 28px; }
+        h1 { margin: 0 0 4px; font-size: 24px; }
+        .muted { color: var(--muted); margin: 0 0 16px; }
+        label { display: block; font-size: 14px; margin: 12px 0 4px; }
+        input, textarea { width: 100%; padding: 10px; font-size: 16px; border: 1px solid var(--line);
+                          border-radius: 8px; font-family: inherit; }
+        .btn.primary { width: 100%; margin-top: 20px; padding: 12px; font-size: 16px; }
+        .msg { padding: 10px; border-radius: 8px; margin-top: 14px; font-size: 14px; }
+        .msg.ok { background: #e7f3ea; color: #1f6b3a; }
+        .msg.error { background: #fde8e4; color: #9b2c1a; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1 id="title">Оставить заявку</h1>
+    <p class="muted">Мы свяжемся с вами в ближайшее время.</p>
+    <form id="form">
+        <label for="name">Имя</label>
+        <input id="name" maxlength="100" required>
+        <label for="phone">Телефон</label>
+        <input id="phone" maxlength="30" placeholder="+7 ...">
+        <label for="message">Что нужно</label>
+        <textarea id="message" rows="3" maxlength="2000"></textarea>
+        <button type="submit" id="send" class="btn primary">Отправить</button>
+    </form>
+    <div id="result" class="msg" hidden></div>
+</div>
+
+<script>
+    const key = new URLSearchParams(location.search).get('c');
+    const result = document.getElementById('result');
+    const send = document.getElementById('send');
+
+    function show(text, kind) {
+      result.textContent = text;
+      result.className = 'msg ' + kind;
+      result.hidden = false;
+    }
+
+    async function init() {
+      if (!key) {
+        show('Ссылка неполная. Попросите у компании правильную ссылку.', 'error');
+        send.disabled = true;
+        return;
+      }
+      const response = await fetch('/api/leads/company?key=' + encodeURIComponent(key));
+      if (!response.ok) {
+        show('Эта форма недоступна.', 'error');
+        send.disabled = true;
+        return;
+      }
+      const data = await response.json();
+      document.getElementById('title').textContent = 'Заявка: ' + data.name;
+      document.title = 'Заявка: ' + data.name;
+    }
+
+    document.getElementById('form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      result.hidden = true;
+      send.disabled = true;
+      const body = {
+        companyKey: key,
+        name: document.getElementById('name').value,
+        phone: document.getElementById('phone').value,
+        message: document.getElementById('message').value
+      };
+      const response = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (response.ok) {
+        show('Спасибо! Заявка отправлена.', 'ok');
+        document.getElementById('form').reset();
+      } else {
+        const data = await response.json().catch(() => ({}));
+        show('Не удалось отправить. Код для поддержки: ' + (data.requestId || 'нет'), 'error');
+      }
+      send.disabled = false;
+    });
+
+    init();
+</script>
+</body>
+</html>

@@ -1,9 +1,7 @@
 package kz.crm.crm;
 
-import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,12 +18,7 @@ public class ClientController {
     }
 
     @GetMapping
-    public List<Client> all() {
-        return repository.findAll();
-    }
-
-    @PostMapping
-    public Client create(@Valid @RequestBody Client client) {
-        return repository.save(client);
+    public List<Client> all(@AuthenticationPrincipal CrmUserDetails me) {
+        return repository.findAllByCompanyId(me.getCompanyId());
     }
 }

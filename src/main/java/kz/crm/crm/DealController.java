@@ -1,12 +1,10 @@
 package kz.crm.crm;
 
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,37 +24,36 @@ public class DealController {
     }
 
     @GetMapping
-    public List<Deal> all() {
-        return repository.findAll();
+    public List<Deal> all(@AuthenticationPrincipal CrmUserDetails me) {
+        return repository.findAllByCompanyId(me.getCompanyId());
     }
 
     @GetMapping("/{id}")
-    public Deal one(@PathVariable Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));
-    }
-
-    @PostMapping
-    public Deal create(@Valid @RequestBody Deal deal) {
-        return repository.save(deal);
+    public Deal one(@PathVariable Long id, @AuthenticationPrincipal CrmUserDetails me) {
+        return find(id, me);
     }
 
     @PatchMapping("/{id}/status")
-    public Deal changeStatus(@PathVariable Long id, @RequestParam DealStatus status) {
-        Deal deal = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));
+    public Deal changeStatus(@PathVariable Long id, @RequestParam DealStatus status,
+                             @AuthenticationPrincipal CrmUserDetails me) {
+        Deal deal = find(id, me);
         deal.setStatus(status);
         return repository.save(deal);
     }
 
     @PatchMapping("/{id}/amount")
-    public Deal changeAmount(@PathVariable Long id, @RequestParam BigDecimal amount) {
+    public Deal changeAmount(@PathVariable Long id, @RequestParam BigDecimal amount,
+                             @AuthenticationPrincipal CrmUserDetails me) {
         if (amount.signum() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Сумма не может быть отрицательной");
         }
-        Deal deal = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));
+        Deal deal = find(id, me);
         deal.setAmount(amount);
         return repository.save(deal);
+    }
+
+    private Deal find(Long id, CrmUserDetails me) {
+        return repository.findByIdAndCompanyId(id, me.getCompanyId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));
     }
 }

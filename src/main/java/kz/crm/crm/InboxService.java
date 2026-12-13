@@ -30,21 +30,21 @@ public class InboxService {
 
     /** Принимает сообщение клиента. Возвращает true, если он написал впервые. */
     @Transactional
-    public boolean receiveTelegram(long chatId, String name, String text) {
-        Client existing = clients.findByTelegramChatId(chatId).orElse(null);
+    public boolean receiveTelegram(Company company, long chatId, String name, String text) {
+        Client existing = clients.findByCompanyIdAndTelegramChatId(company.getId(), chatId).orElse(null);
         boolean firstContact = existing == null;
-        Client client = firstContact ? createTelegramClient(chatId, name, text) : existing;
+        Client client = firstContact ? createTelegramClient(company, chatId, name, text) : existing;
 
         Conversation conversation = conversations.findByClientIdAndChannel(client.getId(), TELEGRAM)
-                .orElseGet(() -> conversations.save(newConversation(client)));
+                .orElseGet(() -> conversations.save(newConversation(company, client)));
 
         saveMessage(conversation, MessageDirection.IN, text);
         return firstContact;
     }
 
     /** Отправляет ответ менеджера клиенту и сохраняет его в переписке. */
-    public Message sendReply(Long conversationId, String body) {
-        Conversation conversation = conversations.findById(conversationId)
+    public Message sendReply(Long companyId, Long conversationId, String body) {
+        Conversation conversation = conversations.findByIdAndCompanyId(conversationId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Диалог не найден"));
         Long chatId = conversation.getClient().getTelegramChatId();
         if (chatId == null) {
@@ -54,22 +54,25 @@ public class InboxService {
         return saveMessage(conversation, MessageDirection.OUT, body);
     }
 
-    private Client createTelegramClient(long chatId, String name, String text) {
+    private Client createTelegramClient(Company company, long chatId, String name, String text) {
         Client client = new Client();
+        client.setCompany(company);
         client.setName(name);
         client.setSource(TELEGRAM);
         client.setTelegramChatId(chatId);
         clients.save(client);
 
         Deal deal = new Deal();
+        deal.setCompany(company);
         deal.setTitle(shorten(text));
         deal.setClient(client);
         deals.save(deal);
         return client;
     }
 
-    private Conversation newConversation(Client client) {
+    private Conversation newConversation(Company company, Client client) {
         Conversation conversation = new Conversation();
+        conversation.setCompany(company);
         conversation.setClient(client);
         conversation.setChannel(TELEGRAM);
         return conversation;

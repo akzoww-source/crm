@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
     Optional<Conversation> findByClientIdAndChannel(Long clientId, String channel);
-    List<Conversation> findAllByOrderByLastMessageAtDesc();
+    Optional<Conversation> findByIdAndCompanyId(Long id, Long companyId);
+    List<Conversation> findAllByCompanyIdOrderByLastMessageAtDesc(Long companyId);
 }

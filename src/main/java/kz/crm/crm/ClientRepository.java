@@ -2,8 +2,11 @@ package kz.crm.crm;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface ClientRepository extends JpaRepository<Client, Long> {
-    Optional<Client> findByTelegramChatId(Long telegramChatId);
+    List<Client> findAllByCompanyId(Long companyId);
+    Optional<Client> findByCompanyIdAndTelegramChatId(Long companyId, Long telegramChatId);
+    long countByCompanyId(Long companyId);
 }

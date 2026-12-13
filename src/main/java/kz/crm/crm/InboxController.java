@@ -2,6 +2,7 @@ package kz.crm.crm;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,20 +28,21 @@ public class InboxController {
     }
 
     @GetMapping
-    public List<Conversation> list() {
-        return conversations.findAllByOrderByLastMessageAtDesc();
+    public List<Conversation> list(@AuthenticationPrincipal CrmUserDetails me) {
+        return conversations.findAllByCompanyIdOrderByLastMessageAtDesc(me.getCompanyId());
     }
 
     @GetMapping("/{id}/messages")
-    public List<Message> messages(@PathVariable Long id) {
-        if (!conversations.existsById(id)) {
+    public List<Message> messages(@PathVariable Long id, @AuthenticationPrincipal CrmUserDetails me) {
+        if (conversations.findByIdAndCompanyId(id, me.getCompanyId()).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Диалог не найден");
         }
         return messages.findByConversationIdOrderByCreatedAtAsc(id);
     }
 
     @PostMapping("/{id}/messages")
-    public Message reply(@PathVariable Long id, @Valid @RequestBody ReplyRequest request) {
-        return inbox.sendReply(id, request.body());
+    public Message reply(@PathVariable Long id, @Valid @RequestBody ReplyRequest request,
+                         @AuthenticationPrincipal CrmUserDetails me) {
+        return inbox.sendReply(me.getCompanyId(), id, request.body());
     }
 }

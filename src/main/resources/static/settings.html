@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Настройки · Ortak</title>
+    <link rel="stylesheet" href="/ortak.css">
+    <style>
+        .block { background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+                 padding: 16px; margin-bottom: 16px; max-width: 720px; }
+        .block h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
+        .row { display: flex; gap: 8px; }
+        input { flex: 1; padding: 10px; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; }
+        .hint { color: var(--muted); font-size: 14px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<nav class="topbar">
+    <span class="brand">Ortak</span>
+    <a href="/inbox.html">Диалоги</a>
+    <a href="/board.html">Сделки</a>
+    <a href="/analytics.html">Аналитика</a>
+    <a href="/settings.html" class="current">Настройки</a>
+    <span class="spacer"></span>
+    <button class="btn" onclick="logout()">Выйти</button>
+</nav>
+
+<main class="page">
+    <div class="block">
+        <h2>Компания</h2>
+        <div id="company">Загрузка…</div>
+    </div>
+
+    <div class="block">
+        <h2>Ссылка на форму заявки</h2>
+        <div class="row">
+            <input id="link" readonly>
+            <button class="btn primary" id="copy">Скопировать</button>
+        </div>
+        <div class="hint">Поставьте эту ссылку на сайт, в Instagram или в QR-код. Заявки по ней попадут только в вашу компанию.</div>
+    </div>
+</main>
+
+<script>
+    function csrfHeaders() {
+      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
+    }
+
+    async function logout() {
+      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
+      location.href = '/login';
+    }
+
+    async function load() {
+      const response = await fetch('/api/company');
+      if (response.redirected) {
+        location.href = '/login';
+        return;
+      }
+      const data = await response.json();
+      document.getElementById('company').textContent = data.name + ' (№ ' + data.id + ')';
+      document.getElementById('link').value = location.origin + '/form.html?c=' + data.publicKey;
+    }
+
+    document.getElementById('copy').addEventListener('click', async () => {
+      const input = document.getElementById('link');
+      input.select();
+      try {
+        await navigator.clipboard.writeText(input.value);
+        document.getElementById('copy').textContent = 'Скопировано';
+      } catch (e) {
+        document.getElementById('copy').textContent = 'Выделено, нажмите Cmd+C';
+      }
+    });
+
+    load();
+</script>
+</body>
+</html>
