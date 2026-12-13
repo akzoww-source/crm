@@ -3,31 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Аналитика</title>
+    <title>Аналитика · Ortak</title>
+    <link rel="stylesheet" href="/ortak.css">
     <style>
-        body { font-family: sans-serif; margin: 0; padding: 20px; background: #f3f4f6; }
-        h1 { margin-top: 0; }
-        nav a { margin-right: 14px; }
-        .numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 16px 0; }
-        .number { background: white; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
-        .number .value { font-size: 28px; font-weight: bold; }
-        .number .label { color: #555; margin-top: 4px; }
-        .block { background: white; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
-        .block h2 { font-size: 16px; margin: 0 0 12px; }
+        .numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+        .number, .block { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+        .number .value { font-size: 28px; font-weight: 700; }
+        .number .label { color: var(--muted); margin-top: 4px; }
+        .block { margin-bottom: 16px; }
+        .block h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
         .row { display: flex; align-items: center; margin-bottom: 8px; }
         .row .name { width: 120px; }
-        .row .bar { height: 18px; background: #2d6cdf; border-radius: 4px; }
-        .row .count { margin-left: 8px; font-weight: bold; }
+        .row .bar { height: 16px; background: var(--accent); border-radius: 4px; min-width: 4px; }
+        .row .count { margin-left: 8px; font-weight: 600; }
         @media (max-width: 700px) { .numbers { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
-<h1>Аналитика</h1>
-<nav><a href="/">Форма заявки</a><a href="/board.html">Доска сделок</a></nav>
+<nav class="topbar">
+    <span class="brand">Ortak</span>
+    <a href="/inbox.html">Диалоги</a>
+    <a href="/board.html">Сделки</a>
+    <a href="/analytics.html" class="current">Аналитика</a>
+    <span class="spacer"></span>
+    <button class="btn" onclick="logout()">Выйти</button>
+</nav>
 
-<div class="numbers" id="numbers"></div>
-<div class="block"><h2>Заявки по каналам</h2><div id="sources"></div></div>
-<div class="block"><h2>Сделки по этапам</h2><div id="statuses"></div></div>
+<main class="page">
+    <div class="numbers" id="numbers"></div>
+    <div class="block"><h2>Заявки по каналам</h2><div id="sources"></div></div>
+    <div class="block"><h2>Сделки по этапам</h2><div id="statuses"></div></div>
+</main>
 
 <script>
     const STATUS_NAMES = {
@@ -36,6 +42,16 @@
       PAID: 'Оплачена',
       CLOSED: 'Закрыта'
     };
+
+    function csrfHeaders() {
+      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
+    }
+
+    async function logout() {
+      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
+      location.href = '/login';
+    }
 
     function addNumber(container, value, label) {
       const box = document.createElement('div');
@@ -80,6 +96,10 @@
 
     async function load() {
       const response = await fetch('/api/analytics');
+      if (response.redirected) {
+        location.href = '/login';
+        return;
+      }
       const data = await response.json();
 
       const numbers = document.getElementById('numbers');

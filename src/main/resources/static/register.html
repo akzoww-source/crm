@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Регистрация · Ortak</title>
+    <link rel="stylesheet" href="/ortak.css">
+    <style>
+        body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--line);
+                border-radius: 16px; padding: 28px; }
+        h1 { margin: 0 0 4px; }
+        .muted { color: var(--muted); margin: 0 0 20px; }
+        label { display: block; font-size: 14px; margin: 12px 0 4px; }
+        input { width: 100%; padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; }
+        .btn.primary { width: 100%; margin-top: 20px; padding: 12px; font-size: 16px; }
+        .msg { padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; background: #fde8e4; color: #9b2c1a; }
+        .links { margin-top: 16px; text-align: center; font-size: 14px; }
+        .links a { color: var(--accent); }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Создать компанию</h1>
+    <p class="muted">Ortak: общий инбокс и сделки для вашей команды</p>
+    <div id="msg" class="msg" hidden></div>
+    <form id="form">
+        <label for="companyName">Название компании</label>
+        <input id="companyName" maxlength="100" required>
+        <label for="fullName">Ваше имя</label>
+        <input id="fullName" maxlength="100" required>
+        <label for="email">Email (будет логином)</label>
+        <input id="email" type="email" maxlength="120" required>
+        <label for="password">Пароль (не короче 8 символов)</label>
+        <input id="password" type="password" minlength="8" maxlength="72" required>
+        <button type="submit" class="btn primary">Создать</button>
+    </form>
+    <div class="links">Уже есть аккаунт? <a href="/login">Войти</a></div>
+</div>
+
+<script>
+    const msg = document.getElementById('msg');
+    function showError(text) {
+      msg.textContent = text;
+      msg.hidden = false;
+    }
+
+    document.getElementById('form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      msg.hidden = true;
+      const body = {
+        companyName: document.getElementById('companyName').value,
+        fullName: document.getElementById('fullName').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+      };
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (response.ok) {
+        location.href = '/login?registered';
+        return;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 409 || response.status === 400) {
+        showError(response.status === 409 ? data.detail : 'Проверьте поля: пароль не короче 8 символов, email корректный.');
+      } else {
+        showError('Что-то пошло не так. Код для поддержки: ' + (data.requestId || 'нет'));
+      }
+    });
+</script>
+</body>
+</html>

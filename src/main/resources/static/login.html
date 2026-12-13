@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход · Ortak</title>
+    <link rel="stylesheet" href="/ortak.css">
+    <style>
+        body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--line);
+                border-radius: 16px; padding: 28px; }
+        h1 { margin: 0 0 4px; }
+        .muted { color: var(--muted); margin: 0 0 20px; }
+        label { display: block; font-size: 14px; margin: 12px 0 4px; }
+        input { width: 100%; padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; }
+        .btn.primary { width: 100%; margin-top: 20px; padding: 12px; font-size: 16px; }
+        .msg { padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+        .msg.error { background: #fde8e4; color: #9b2c1a; }
+        .msg.ok { background: #e7f3ea; color: #1f6b3a; }
+        .links { margin-top: 16px; text-align: center; font-size: 14px; }
+        .links a { color: var(--accent); }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Ortak</h1>
+    <p class="muted">Войдите в свой кабинет</p>
+    <div id="msg" class="msg" hidden></div>
+    <form method="post" action="/login">
+        <input type="hidden" name="_csrf" id="csrf">
+        <label for="username">Email</label>
+        <input id="username" name="username" autocomplete="username" required>
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="btn primary">Войти</button>
+    </form>
+    <div class="links">Нет аккаунта? <a href="/register.html">Создать компанию</a></div>
+</div>
+
+<script>
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+    if (match) {
+      document.getElementById('csrf').value = decodeURIComponent(match[1]);
+    }
+
+    const params = new URLSearchParams(location.search);
+    const msg = document.getElementById('msg');
+    function show(text, kind) {
+      msg.textContent = text;
+      msg.className = 'msg ' + kind;
+      msg.hidden = false;
+    }
+    if (params.has('error')) show('Неверный email или пароль.', 'error');
+    else if (params.has('logout')) show('Вы вышли из системы.', 'ok');
+    else if (params.has('registered')) show('Компания создана. Теперь войдите.', 'ok');
+</script>
+</body>
+</html>

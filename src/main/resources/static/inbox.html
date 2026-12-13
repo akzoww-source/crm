@@ -4,20 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Диалоги · Ortak</title>
+    <link rel="stylesheet" href="/ortak.css">
     <style>
-        :root {
-          --bg: #FAF7F2; --surface: #FFFFFF; --ink: #1F2933; --muted: #6B7280;
-          --accent: #C9431F; --side: #243B53; --in: #EFE9DF; --line: #E5DED2;
-        }
-        * { box-sizing: border-box; }
-        body { margin: 0; height: 100vh; display: flex; flex-direction: column;
-               font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-               background: var(--bg); color: var(--ink); }
-        header { background: var(--side); color: #fff; padding: 12px 20px;
-                 display: flex; gap: 20px; align-items: center; }
-        header strong { font-size: 18px; margin-right: 12px; }
-        header a { color: #fff; opacity: .85; text-decoration: none; }
-        header a:hover { opacity: 1; }
+        body { height: 100vh; display: flex; flex-direction: column; }
         main { flex: 1; display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
         #list { border-right: 1px solid var(--line); overflow-y: auto; background: var(--surface); }
         .item { padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
@@ -33,26 +22,28 @@
         .msg .time { display: block; font-size: 11px; opacity: .7; margin-top: 4px; }
         #form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--surface); }
         #text { flex: 1; padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; }
-        #send { padding: 10px 18px; font-size: 16px; background: var(--accent); color: #fff;
-                border: none; border-radius: 8px; cursor: pointer; }
+        #send { padding: 10px 18px; font-size: 16px; }
         .empty { color: var(--muted); padding: 24px; }
         @media (max-width: 800px) { main { grid-template-columns: 1fr; } #list { max-height: 35vh; } }
     </style>
 </head>
 <body>
-<header>
-    <strong>Ortak</strong>
-    <a href="/inbox.html">Диалоги</a>
-    <a href="/board.html">Доска сделок</a>
+<nav class="topbar">
+    <span class="brand">Ortak</span>
+    <a href="/inbox.html" class="current">Диалоги</a>
+    <a href="/board.html">Сделки</a>
     <a href="/analytics.html">Аналитика</a>
-</header>
+    <span class="spacer"></span>
+    <button class="btn" onclick="logout()">Выйти</button>
+</nav>
+
 <main>
     <div id="list"></div>
     <div id="chat">
         <div id="messages"><div class="empty">Выберите диалог слева.</div></div>
         <div id="form">
             <input id="text" placeholder="Напишите ответ и нажмите Enter" autocomplete="off">
-            <button id="send" onclick="send()">Отправить</button>
+            <button id="send" class="btn primary" onclick="send()">Отправить</button>
         </div>
     </div>
 </main>
@@ -63,6 +54,11 @@
     function csrfHeaders() {
       const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
       return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
+    }
+
+    async function logout() {
+      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
+      location.href = '/login';
     }
 
     async function getJson(url) {

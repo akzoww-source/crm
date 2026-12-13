@@ -1,5 +1,7 @@
 package kz.crm.crm;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -8,9 +10,12 @@ import java.util.Map;
 @Component
 public class TelegramPoller {
 
+    private static final Logger log = LoggerFactory.getLogger(TelegramPoller.class);
+
     private final TelegramApi telegram;
     private final InboxService inbox;
     private long offset = 0;
+    private long lastErrorLoggedAt = 0;
 
     public TelegramPoller(TelegramApi telegram, InboxService inbox) {
         this.telegram = telegram;
@@ -28,7 +33,11 @@ public class TelegramPoller {
                 handle(update);
             }
         } catch (Exception e) {
-            System.out.println("Telegram: ошибка " + e.getClass().getSimpleName());
+            long now = System.currentTimeMillis();
+            if (now - lastErrorLoggedAt > 60_000) {
+                log.warn("Telegram: ошибка {}", e.getClass().getSimpleName());
+                lastErrorLoggedAt = now;
+            }
         }
     }
 
@@ -53,6 +62,7 @@ public class TelegramPoller {
                 : "Telegram";
 
         boolean firstContact = inbox.receiveTelegram(chatId, name, text);
+        log.info("Telegram: сообщение принято, чат {}, новый клиент: {}", chatId, firstContact);
         if (firstContact) {
             telegram.sendMessage(chatId, "Спасибо! Заявка принята, скоро свяжемся.");
         }
