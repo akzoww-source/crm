@@ -23,6 +23,11 @@ public class Conversation {
 
     private String channel;
 
+    @JsonIgnore
+    @ManyToOne
+    @JoinColumn(name = "channel_id")
+    private Channel channelRef;
+
     private LocalDateTime lastMessageAt = LocalDateTime.now();
 
     @JsonIgnore
@@ -38,6 +43,9 @@ public class Conversation {
 
     public String getChannel() { return channel; }
     public void setChannel(String channel) { this.channel = channel; }
+
+    public Channel getChannelRef() { return channelRef; }
+    public void setChannelRef(Channel channelRef) { this.channelRef = channelRef; }
 
     public LocalDateTime getLastMessageAt() { return lastMessageAt; }
     public void setLastMessageAt(LocalDateTime lastMessageAt) { this.lastMessageAt = lastMessageAt; }

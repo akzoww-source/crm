@@ -10,39 +10,44 @@ import java.time.LocalDateTime;
 @Service
 public class InboxService {
 
-    private static final String TELEGRAM = "Telegram";
+    private static final String TELEGRAM_LABEL = "Telegram";
 
     private final ClientRepository clients;
     private final DealRepository deals;
     private final ConversationRepository conversations;
     private final MessageRepository messages;
+    private final ChannelRepository channels;
     private final TelegramApi telegram;
+    private final TokenCipher cipher;
 
-    public InboxService(ClientRepository clients, DealRepository deals,
-                        ConversationRepository conversations, MessageRepository messages,
-                        TelegramApi telegram) {
+    public InboxService(ClientRepository clients, DealRepository deals, ConversationRepository conversations,
+                        MessageRepository messages, ChannelRepository channels,
+                        TelegramApi telegram, TokenCipher cipher) {
         this.clients = clients;
         this.deals = deals;
         this.conversations = conversations;
         this.messages = messages;
+        this.channels = channels;
         this.telegram = telegram;
+        this.cipher = cipher;
     }
 
     /** Принимает сообщение клиента. Возвращает true, если он написал впервые. */
     @Transactional
-    public boolean receiveTelegram(Company company, long chatId, String name, String text) {
+    public boolean receiveTelegram(Channel channel, long chatId, String name, String text) {
+        Company company = channel.getCompany();
         Client existing = clients.findByCompanyIdAndTelegramChatId(company.getId(), chatId).orElse(null);
         boolean firstContact = existing == null;
         Client client = firstContact ? createTelegramClient(company, chatId, name, text) : existing;
 
-        Conversation conversation = conversations.findByClientIdAndChannel(client.getId(), TELEGRAM)
-                .orElseGet(() -> conversations.save(newConversation(company, client)));
+        Conversation conversation = conversations.findByClientIdAndChannelRefId(client.getId(), channel.getId())
+                .orElseGet(() -> conversations.save(newConversation(company, client, channel)));
 
         saveMessage(conversation, MessageDirection.IN, text);
         return firstContact;
     }
 
-    /** Отправляет ответ менеджера клиенту и сохраняет его в переписке. */
+    /** Отправляет ответ менеджера клиенту через бот этого диалога и сохраняет его в переписке. */
     public Message sendReply(Long companyId, Long conversationId, String body) {
         Conversation conversation = conversations.findByIdAndCompanyId(conversationId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Диалог не найден"));
@@ -50,7 +55,20 @@ public class InboxService {
         if (chatId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "У клиента нет Telegram");
         }
-        telegram.sendMessage(chatId, body);
+        Channel channel = conversation.getChannelRef();
+        if (channel == null) {
+            channel = channels.findFirstByCompanyIdAndTypeAndActiveTrueOrderByIdAsc(companyId, ChannelService.TELEGRAM)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Нет подключённого Telegram-бота"));
+        }
+        if (!channel.isActive()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Бот отключён. Подключите его в настройках.");
+        }
+        try {
+            telegram.sendMessage(cipher.decrypt(channel.getTokenEncrypted()), chatId, body);
+        } catch (TelegramException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Telegram не принял сообщение");
+        }
         return saveMessage(conversation, MessageDirection.OUT, body);
     }
 
@@ -58,7 +76,7 @@ public class InboxService {
         Client client = new Client();
         client.setCompany(company);
         client.setName(name);
-        client.setSource(TELEGRAM);
+        client.setSource(TELEGRAM_LABEL);
         client.setTelegramChatId(chatId);
         clients.save(client);
 
@@ -70,11 +88,12 @@ public class InboxService {
         return client;
     }
 
-    private Conversation newConversation(Company company, Client client) {
+    private Conversation newConversation(Company company, Client client, Channel channel) {
         Conversation conversation = new Conversation();
         conversation.setCompany(company);
         conversation.setClient(client);
-        conversation.setChannel(TELEGRAM);
+        conversation.setChannel(TELEGRAM_LABEL);
+        conversation.setChannelRef(channel);
         return conversation;
     }
 

@@ -11,7 +11,17 @@
         .block h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
         .row { display: flex; gap: 8px; }
         input { flex: 1; padding: 10px; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; }
-        .hint { color: var(--muted); font-size: 14px; margin-top: 8px; }
+        .hint { color: var(--muted); font-size: 14px; margin-top: 8px; line-height: 1.5; }
+        .channel { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+                   padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .channel:last-child { border-bottom: none; }
+        .channel .title { font-weight: 600; }
+        .status { font-size: 13px; margin-top: 2px; }
+        .status.ok { color: #1f6b3a; }
+        .status.bad { color: #9b2c1a; }
+        .status.off { color: var(--muted); }
+        .error { color: #9b2c1a; font-size: 14px; margin-top: 8px; }
+        ol { margin: 8px 0 0 18px; padding: 0; line-height: 1.6; color: var(--muted); font-size: 14px; }
     </style>
 </head>
 <body>
@@ -39,6 +49,23 @@
         </div>
         <div class="hint">Поставьте эту ссылку на сайт, в Instagram или в QR-код. Заявки по ней попадут только в вашу компанию.</div>
     </div>
+
+    <div class="block">
+        <h2>Каналы: Telegram-боты</h2>
+        <div id="channels">Загрузка…</div>
+        <div id="connect" hidden>
+            <div class="row" style="margin-top: 12px;">
+                <input id="token" type="password" autocomplete="off" placeholder="Токен бота от @BotFather">
+                <button class="btn primary" id="connectBtn">Подключить</button>
+            </div>
+            <div id="connectError" class="error" hidden></div>
+            <ol>
+                <li>В Telegram откройте @BotFather и отправьте /newbot.</li>
+                <li>Придумайте название и логин (он должен заканчиваться на bot).</li>
+                <li>Скопируйте токен из ответа и вставьте сюда. Токен хранится в зашифрованном виде и никому не показывается.</li>
+            </ol>
+        </div>
+    </div>
 </main>
 
 <script>
@@ -52,7 +79,13 @@
       location.href = '/login';
     }
 
-    async function load() {
+    function fmt(iso) {
+      return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    let isOwner = false;
+
+    async function loadCompany() {
       const response = await fetch('/api/company');
       if (response.redirected) {
         location.href = '/login';
@@ -62,6 +95,80 @@
       document.getElementById('company').textContent = data.name + ' (№ ' + data.id + ')';
       document.getElementById('link').value = location.origin + '/form.html?c=' + data.publicKey;
     }
+
+    async function loadMe() {
+      const response = await fetch('/api/me');
+      const me = await response.json();
+      isOwner = me.role === 'OWNER';
+      document.getElementById('connect').hidden = !isOwner;
+    }
+
+    async function loadChannels() {
+      const response = await fetch('/api/channels');
+      const list = await response.json();
+      const box = document.getElementById('channels');
+      box.innerHTML = '';
+      if (list.length === 0) {
+        box.textContent = 'Каналов пока нет. Подключите первого бота ниже.';
+        return;
+      }
+      list.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'channel';
+
+        const left = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'title';
+        title.textContent = c.title || 'Telegram-бот';
+        const status = document.createElement('div');
+        if (!c.active) {
+          status.className = 'status off';
+          status.textContent = 'Отключён' + (c.lastError ? ': ' + c.lastError : '');
+        } else if (c.lastError) {
+          status.className = 'status bad';
+          status.textContent = 'Ошибка: ' + c.lastError;
+        } else {
+          status.className = 'status ok';
+          status.textContent = c.lastOkAt ? 'Работает, проверено в ' + fmt(c.lastOkAt) : 'Подключается…';
+        }
+        left.appendChild(title);
+        left.appendChild(status);
+        row.appendChild(left);
+
+        if (isOwner && c.active) {
+          const off = document.createElement('button');
+          off.className = 'btn';
+          off.textContent = 'Отключить';
+          off.onclick = async () => {
+            if (!confirm('Отключить бота? Новые сообщения перестанут приходить.')) return;
+            await fetch('/api/channels/' + c.id + '/disable', { method: 'POST', headers: csrfHeaders() });
+            loadChannels();
+          };
+          row.appendChild(off);
+        }
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById('connectBtn').addEventListener('click', async () => {
+      const input = document.getElementById('token');
+      const error = document.getElementById('connectError');
+      error.hidden = true;
+      if (!input.value.trim()) return;
+      const response = await fetch('/api/channels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+        body: JSON.stringify({ token: input.value })
+      });
+      if (response.ok) {
+        input.value = '';
+        loadChannels();
+      } else {
+        const data = await response.json().catch(() => ({}));
+        error.textContent = data.detail || ('Не получилось. Код для поддержки: ' + (data.requestId || 'нет'));
+        error.hidden = false;
+      }
+    });
 
     document.getElementById('copy').addEventListener('click', async () => {
       const input = document.getElementById('link');
@@ -74,7 +181,12 @@
       }
     });
 
-    load();
+    (async () => {
+      await loadMe();
+      await loadCompany();
+      await loadChannels();
+      setInterval(loadChannels, 5000);
+    })();
 </script>
 </body>
 </html>
