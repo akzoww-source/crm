@@ -4,144 +4,191 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Настройки · Ortak</title>
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/ortak.css">
     <style>
-        .block { background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-                 padding: 16px; margin-bottom: 16px; max-width: 720px; }
+        .block { max-width: 720px; margin-bottom: 16px; }
         .block h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
-        .row { display: flex; gap: 8px; }
-        input { flex: 1; padding: 10px; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; }
+        .row { display: flex; gap: 8px; flex-wrap: wrap; }
+        input, textarea { flex: 1; min-width: 160px; padding: 10px; font-size: 14px; }
+        textarea { width: 100%; flex-basis: 100%; resize: vertical; }
         .hint { color: var(--muted); font-size: 14px; margin-top: 8px; line-height: 1.5; }
-        .channel { display: flex; justify-content: space-between; align-items: center; gap: 12px;
-                   padding: 10px 0; border-bottom: 1px solid var(--line); }
-        .channel:last-child { border-bottom: none; }
-        .channel .title { font-weight: 600; }
+        .item { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+                padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .item:last-child { border-bottom: none; }
+        .item .title { font-weight: 600; }
+        .item .sub { color: var(--muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
         .status { font-size: 13px; margin-top: 2px; }
-        .status.ok { color: #1f6b3a; }
-        .status.bad { color: #9b2c1a; }
+        .status.ok { color: var(--ok-ink); }
+        .status.bad { color: var(--err-ink); }
         .status.off { color: var(--muted); }
-        .error { color: #9b2c1a; font-size: 14px; margin-top: 8px; }
+        .error { color: var(--err-ink); font-size: 14px; margin-top: 8px; }
+        .form { margin-top: 12px; }
         ol { margin: 8px 0 0 18px; padding: 0; line-height: 1.6; color: var(--muted); font-size: 14px; }
     </style>
 </head>
 <body>
-<nav class="topbar">
-    <span class="brand">Ortak</span>
-    <a href="/inbox.html">Диалоги</a>
-    <a href="/board.html">Сделки</a>
-    <a href="/analytics.html">Аналитика</a>
-    <a href="/settings.html" class="current">Настройки</a>
-    <span class="spacer"></span>
-    <button class="btn" onclick="logout()">Выйти</button>
-</nav>
+<div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="content">
+        <main class="page">
+            <h1 class="pagehead">Настройки</h1>
 
-<main class="page">
-    <div class="block">
-        <h2>Компания</h2>
-        <div id="company">Загрузка…</div>
-    </div>
-
-    <div class="block">
-        <h2>Ссылка на форму заявки</h2>
-        <div class="row">
-            <input id="link" readonly>
-            <button class="btn primary" id="copy">Скопировать</button>
-        </div>
-        <div class="hint">Поставьте эту ссылку на сайт, в Instagram или в QR-код. Заявки по ней попадут только в вашу компанию.</div>
-    </div>
-
-    <div class="block">
-        <h2>Каналы: Telegram-боты</h2>
-        <div id="channels">Загрузка…</div>
-        <div id="connect" hidden>
-            <div class="row" style="margin-top: 12px;">
-                <input id="token" type="password" autocomplete="off" placeholder="Токен бота от @BotFather">
-                <button class="btn primary" id="connectBtn">Подключить</button>
+            <div class="card block">
+                <h2>Компания</h2>
+                <div id="company">Загрузка…</div>
             </div>
-            <div id="connectError" class="error" hidden></div>
-            <ol>
-                <li>В Telegram откройте @BotFather и отправьте /newbot.</li>
-                <li>Придумайте название и логин (он должен заканчиваться на bot).</li>
-                <li>Скопируйте токен из ответа и вставьте сюда. Токен хранится в зашифрованном виде и никому не показывается.</li>
-            </ol>
-        </div>
+
+            <div class="card block">
+                <h2>Ссылка на форму заявки</h2>
+                <div class="row">
+                    <input id="link" readonly>
+                    <button class="btn primary" id="copy" type="button">Скопировать</button>
+                </div>
+                <div class="hint">Поставьте эту ссылку на сайт, в Instagram или в QR-код. Заявки по ней попадут только в вашу компанию.</div>
+            </div>
+
+            <div class="card block">
+                <h2>Команда</h2>
+                <div id="team">Загрузка…</div>
+                <div id="teamForm" class="form" hidden>
+                    <div class="row">
+                        <input id="tName" placeholder="Имя сотрудника" maxlength="100">
+                        <input id="tEmail" type="email" placeholder="Email (логин)" maxlength="120">
+                        <input id="tPass" type="password" placeholder="Пароль (от 8 символов)" maxlength="72" autocomplete="new-password">
+                        <button class="btn primary" id="tAdd" type="button">Добавить</button>
+                    </div>
+                    <div id="tError" class="error" hidden></div>
+                    <div class="hint">Передайте сотруднику email и пароль. Он войдёт на странице входа и увидит данные только вашей компании. Менеджер не управляет каналами и командой.</div>
+                </div>
+            </div>
+
+            <div class="card block">
+                <h2>Быстрые ответы</h2>
+                <div id="quick">Загрузка…</div>
+                <div id="quickForm" class="form" hidden>
+                    <div class="row">
+                        <input id="qTitle" placeholder="Название (например, Цены)" maxlength="60">
+                        <textarea id="qBody" rows="3" placeholder="Текст ответа" maxlength="2000"></textarea>
+                        <button class="btn primary" id="qAdd" type="button">Добавить</button>
+                    </div>
+                    <div id="qError" class="error" hidden></div>
+                    <div class="hint">Менеджеры вставляют эти ответы в диалоге кнопкой «+».</div>
+                </div>
+            </div>
+
+            <div class="card block">
+                <h2>Каналы: Telegram-боты</h2>
+                <div id="channels">Загрузка…</div>
+                <div id="connect" class="form" hidden>
+                    <div class="row">
+                        <input id="token" type="password" autocomplete="off" placeholder="Токен бота от @BotFather">
+                        <button class="btn primary" id="connectBtn" type="button">Подключить</button>
+                    </div>
+                    <div id="connectError" class="error" hidden></div>
+                    <ol>
+                        <li>В Telegram откройте @BotFather и отправьте /newbot.</li>
+                        <li>Придумайте название и логин (он должен заканчиваться на bot).</li>
+                        <li>Скопируйте токен из ответа и вставьте сюда. Токен хранится в зашифрованном виде и никому не показывается.</li>
+                    </ol>
+                </div>
+            </div>
+        </main>
     </div>
-</main>
+</div>
 
+<script src="/shell.js"></script>
 <script>
-    function csrfHeaders() {
-      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
-    }
-
-    async function logout() {
-      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
-      location.href = '/login';
-    }
-
-    function fmt(iso) {
-      return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    }
+    const { $, el, call, getJson, explain, fmtTime } = Ortak;
 
     let isOwner = false;
 
-    async function loadCompany() {
-      const response = await fetch('/api/company');
-      if (response.redirected) {
-        location.href = '/login';
-        return;
-      }
-      const data = await response.json();
-      document.getElementById('company').textContent = data.name + ' (№ ' + data.id + ')';
-      document.getElementById('link').value = location.origin + '/form.html?c=' + data.publicKey;
+    async function loadMe() {
+      const me = await Ortak.me;
+      if (!me) return;
+      isOwner = me.role === 'OWNER';
+      $('teamForm').hidden = !isOwner;
+      $('quickForm').hidden = !isOwner;
+      $('connect').hidden = !isOwner;
     }
 
-    async function loadMe() {
-      const response = await fetch('/api/me');
-      const me = await response.json();
-      isOwner = me.role === 'OWNER';
-      document.getElementById('connect').hidden = !isOwner;
+    async function loadCompany() {
+      const data = await getJson('/api/company');
+      if (!data) return;
+      $('company').textContent = data.name + ' (№ ' + data.id + ')';
+      $('link').value = location.origin + '/form.html?c=' + data.publicKey;
+    }
+
+    async function loadTeam() {
+      const list = await getJson('/api/team');
+      const box = $('team');
+      box.innerHTML = '';
+      (list || []).forEach(u => {
+        const row = el('div', 'item');
+        const left = el('div');
+        left.appendChild(el('div', 'title', u.fullName));
+        left.appendChild(el('div', 'sub', u.login + ' · ' + (u.role === 'OWNER' ? 'Владелец' : 'Менеджер')));
+        row.appendChild(left);
+        box.appendChild(row);
+      });
+    }
+
+    async function loadQuick() {
+      const list = await getJson('/api/quick-replies');
+      const box = $('quick');
+      box.innerHTML = '';
+      if (!list || list.length === 0) {
+        box.textContent = 'Быстрых ответов пока нет.';
+        return;
+      }
+      list.forEach(q => {
+        const row = el('div', 'item');
+        const left = el('div');
+        left.appendChild(el('div', 'title', q.title));
+        left.appendChild(el('div', 'sub', q.body.length > 120 ? q.body.slice(0, 120) + '…' : q.body));
+        row.appendChild(left);
+        if (isOwner) {
+          const del = el('button', 'btn', 'Удалить');
+          del.type = 'button';
+          del.onclick = async () => {
+            if (!confirm('Удалить быстрый ответ «' + q.title + '»?')) return;
+            await call('/api/quick-replies/' + q.id, 'DELETE');
+            loadQuick();
+          };
+          row.appendChild(del);
+        }
+        box.appendChild(row);
+      });
     }
 
     async function loadChannels() {
-      const response = await fetch('/api/channels');
-      const list = await response.json();
-      const box = document.getElementById('channels');
+      const list = await getJson('/api/channels');
+      const box = $('channels');
       box.innerHTML = '';
-      if (list.length === 0) {
+      if (!list || list.length === 0) {
         box.textContent = 'Каналов пока нет. Подключите первого бота ниже.';
         return;
       }
       list.forEach(c => {
-        const row = document.createElement('div');
-        row.className = 'channel';
-
-        const left = document.createElement('div');
-        const title = document.createElement('div');
-        title.className = 'title';
-        title.textContent = c.title || 'Telegram-бот';
-        const status = document.createElement('div');
+        const row = el('div', 'item');
+        const left = el('div');
+        left.appendChild(el('div', 'title', c.title || 'Telegram-бот'));
+        let status;
         if (!c.active) {
-          status.className = 'status off';
-          status.textContent = 'Отключён' + (c.lastError ? ': ' + c.lastError : '');
+          status = el('div', 'status off', 'Отключён' + (c.lastError ? ': ' + c.lastError : ''));
         } else if (c.lastError) {
-          status.className = 'status bad';
-          status.textContent = 'Ошибка: ' + c.lastError;
+          status = el('div', 'status bad', 'Ошибка: ' + c.lastError);
         } else {
-          status.className = 'status ok';
-          status.textContent = c.lastOkAt ? 'Работает, проверено в ' + fmt(c.lastOkAt) : 'Подключается…';
+          status = el('div', 'status ok', c.lastOkAt ? 'Работает, проверено в ' + fmtTime(c.lastOkAt) : 'Подключается…');
         }
-        left.appendChild(title);
         left.appendChild(status);
         row.appendChild(left);
-
         if (isOwner && c.active) {
-          const off = document.createElement('button');
-          off.className = 'btn';
-          off.textContent = 'Отключить';
+          const off = el('button', 'btn', 'Отключить');
+          off.type = 'button';
           off.onclick = async () => {
             if (!confirm('Отключить бота? Новые сообщения перестанут приходить.')) return;
-            await fetch('/api/channels/' + c.id + '/disable', { method: 'POST', headers: csrfHeaders() });
+            await call('/api/channels/' + c.id + '/disable', 'POST');
             loadChannels();
           };
           row.appendChild(off);
@@ -150,40 +197,75 @@
       });
     }
 
-    document.getElementById('connectBtn').addEventListener('click', async () => {
-      const input = document.getElementById('token');
-      const error = document.getElementById('connectError');
+    $('tAdd').addEventListener('click', async () => {
+      const error = $('tError');
       error.hidden = true;
-      if (!input.value.trim()) return;
-      const response = await fetch('/api/channels', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-        body: JSON.stringify({ token: input.value })
+      const response = await call('/api/team', 'POST', {
+        fullName: $('tName').value,
+        email: $('tEmail').value,
+        password: $('tPass').value
       });
       if (response.ok) {
-        input.value = '';
-        loadChannels();
+        $('tName').value = '';
+        $('tEmail').value = '';
+        $('tPass').value = '';
+        loadTeam();
       } else {
-        const data = await response.json().catch(() => ({}));
-        error.textContent = data.detail || ('Не получилось. Код для поддержки: ' + (data.requestId || 'нет'));
+        error.textContent = response.status === 400
+          ? 'Проверьте поля: имя заполнено, email корректный, пароль не короче 8 символов.'
+          : await explain(response);
         error.hidden = false;
       }
     });
 
-    document.getElementById('copy').addEventListener('click', async () => {
-      const input = document.getElementById('link');
+    $('qAdd').addEventListener('click', async () => {
+      const error = $('qError');
+      error.hidden = true;
+      const response = await call('/api/quick-replies', 'POST', {
+        title: $('qTitle').value,
+        body: $('qBody').value
+      });
+      if (response.ok) {
+        $('qTitle').value = '';
+        $('qBody').value = '';
+        loadQuick();
+      } else {
+        error.textContent = response.status === 400 ? 'Заполните название и текст.' : await explain(response);
+        error.hidden = false;
+      }
+    });
+
+    $('connectBtn').addEventListener('click', async () => {
+      const input = $('token');
+      const error = $('connectError');
+      error.hidden = true;
+      if (!input.value.trim()) return;
+      const response = await call('/api/channels', 'POST', { token: input.value });
+      if (response.ok) {
+        input.value = '';
+        loadChannels();
+      } else {
+        error.textContent = await explain(response);
+        error.hidden = false;
+      }
+    });
+
+    $('copy').addEventListener('click', async () => {
+      const input = $('link');
       input.select();
       try {
         await navigator.clipboard.writeText(input.value);
-        document.getElementById('copy').textContent = 'Скопировано';
+        $('copy').textContent = 'Скопировано';
       } catch (e) {
-        document.getElementById('copy').textContent = 'Выделено, нажмите Cmd+C';
+        $('copy').textContent = 'Выделено, нажмите Cmd+C';
       }
     });
 
     (async () => {
       await loadMe();
       await loadCompany();
+      await loadTeam();
+      await loadQuick();
       await loadChannels();
       setInterval(loadChannels, 5000);
     })();

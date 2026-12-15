@@ -4,119 +4,85 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Сделки · Ortak</title>
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/ortak.css">
     <style>
-        #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: start; }
+        #board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
         .column { background: var(--in); border-radius: 12px; padding: 12px; min-height: 160px; }
         .column h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
-        .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
-        .card .title { font-weight: 600; overflow-wrap: anywhere; }
-        .card .meta { font-size: 13px; color: var(--muted); margin: 4px 0 10px; }
-        .card .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .deal { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+        .deal .title { font-weight: 600; overflow-wrap: anywhere; }
+        .deal .meta { font-size: 13px; color: var(--muted); margin: 4px 0 10px; }
+        .deal .actions { display: flex; flex-wrap: wrap; gap: 6px; }
         .empty { color: var(--muted); font-size: 14px; }
-        @media (max-width: 900px) { #board { grid-template-columns: 1fr; } }
+        @media (max-width: 1100px) { #board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 600px) { #board { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
-<nav class="topbar">
-    <span class="brand">Ortak</span>
-    <a href="/inbox.html">Диалоги</a>
-    <a href="/board.html" class="current">Сделки</a>
-    <a href="/analytics.html">Аналитика</a>
-    <a href="/settings.html">Настройки</a>
-    <span class="spacer"></span>
-    <button class="btn" onclick="logout()">Выйти</button>
-</nav>
+<div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="content">
+        <main class="page">
+            <h1 class="pagehead">Сделки</h1>
+            <div id="board"></div>
+        </main>
+    </div>
+</div>
 
-<main class="page">
-    <div id="board"></div>
-</main>
-
+<script src="/shell.js"></script>
 <script>
+    const { $, el, call, getJson, explain } = Ortak;
+
     const STAGES = [
-      { key: 'NEW', title: 'Новая' },
+      { key: 'NEW', title: 'Неразобранное' },
       { key: 'IN_PROGRESS', title: 'В работе' },
       { key: 'PAID', title: 'Оплачена' },
       { key: 'CLOSED', title: 'Закрыта' }
     ];
 
-    function csrfHeaders() {
-      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
-    }
-
-    async function logout() {
-      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
-      location.href = '/login';
-    }
-
-    async function load() {
-      const response = await fetch('/api/deals');
-      if (response.redirected) {
-        location.href = '/login';
-        return;
-      }
-      render(await response.json());
-    }
-
-    function button(text, onclick) {
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.textContent = text;
+    function button(text, onclick, primary) {
+      const b = el('button', 'btn' + (primary ? ' primary' : ''), text);
+      b.type = 'button';
       b.onclick = onclick;
       return b;
     }
 
+    async function load() {
+      const deals = await getJson('/api/deals');
+      if (deals) render(deals);
+    }
+
     function render(deals) {
-      const board = document.getElementById('board');
+      const board = $('board');
       board.innerHTML = '';
 
       STAGES.forEach((stage, index) => {
-        const column = document.createElement('div');
-        column.className = 'column';
-
+        const column = el('div', 'column');
         const inStage = deals.filter(d => d.status === stage.key);
-        const heading = document.createElement('h2');
-        heading.textContent = stage.title + ' · ' + inStage.length;
-        column.appendChild(heading);
-
-        if (inStage.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Пока пусто';
-          column.appendChild(empty);
-        }
+        column.appendChild(el('h2', null, stage.title + ' · ' + inStage.length));
+        if (inStage.length === 0) column.appendChild(el('div', 'empty', 'Пока пусто'));
 
         inStage.forEach(deal => {
-          const card = document.createElement('div');
-          card.className = 'card';
+          const card = el('div', 'deal');
+          card.appendChild(el('div', 'title', deal.title));
 
-          const title = document.createElement('div');
-          title.className = 'title';
-          title.textContent = deal.title;
-          card.appendChild(title);
-
-          const meta = document.createElement('div');
-          meta.className = 'meta';
-          const clientName = deal.client ? deal.client.name : '—';
+          const client = deal.client ? deal.client.name : '—';
           const source = deal.client && deal.client.source ? ' · ' + deal.client.source : '';
           const amount = deal.amount ? ' · ' + Number(deal.amount).toLocaleString('ru-RU') + ' ₸' : '';
-          meta.textContent = clientName + source + amount;
-          card.appendChild(meta);
+          card.appendChild(el('div', 'meta', client + source + amount));
 
-          const actions = document.createElement('div');
-          actions.className = 'actions';
-          if (index > 0) {
-            actions.appendChild(button('←', () => move(deal.id, STAGES[index - 1].key)));
-          }
-          if (index < STAGES.length - 1) {
-            actions.appendChild(button('→', () => move(deal.id, STAGES[index + 1].key)));
+          const actions = el('div', 'actions');
+          if (stage.key === 'NEW') {
+            actions.appendChild(button('Принять', () => move(deal.id, 'IN_PROGRESS'), true));
+            actions.appendChild(button('Удалить', () => removeDeal(deal.id)));
+          } else {
+            if (index > 0) actions.appendChild(button('←', () => move(deal.id, STAGES[index - 1].key)));
+            if (index < STAGES.length - 1) actions.appendChild(button('→', () => move(deal.id, STAGES[index + 1].key)));
           }
           actions.appendChild(button('Сумма', () => setAmount(deal.id)));
 
-          const invoice = document.createElement('a');
-          invoice.className = 'btn';
-          invoice.textContent = 'Счёт';
+          const invoice = el('a', 'btn', 'Счёт');
           invoice.href = '/invoice.html?id=' + deal.id;
           invoice.target = '_blank';
           invoice.rel = 'noopener';
@@ -131,33 +97,33 @@
     }
 
     async function move(id, status) {
-      const response = await fetch('/api/deals/' + id + '/status?status=' + status,
-        { method: 'PATCH', headers: csrfHeaders() });
-      if (!response.ok) {
-        alert('Не удалось перенести сделку');
-      }
+      const response = await call('/api/deals/' + id + '/status?status=' + status, 'PATCH');
+      if (!response.ok) alert(await explain(response));
+      load();
+    }
+
+    async function removeDeal(id) {
+      if (!confirm('Удалить эту заявку?')) return;
+      const response = await call('/api/deals/' + id, 'DELETE');
+      if (!response.ok) alert(await explain(response));
       load();
     }
 
     async function setAmount(id) {
       const value = prompt('Сумма сделки в тенге:');
-      if (value === null) {
-        return;
-      }
+      if (value === null) return;
       const amount = Number(value.replace(/\s/g, '').replace(',', '.'));
       if (!Number.isFinite(amount) || amount < 0) {
         alert('Введите число, например 150000');
         return;
       }
-      const response = await fetch('/api/deals/' + id + '/amount?amount=' + amount,
-        { method: 'PATCH', headers: csrfHeaders() });
-      if (!response.ok) {
-        alert('Не удалось сохранить сумму');
-      }
+      const response = await call('/api/deals/' + id + '/amount?amount=' + amount, 'PATCH');
+      if (!response.ok) alert(await explain(response));
       load();
     }
 
     load();
+    setInterval(load, 10000);
 </script>
 </body>
 </html>

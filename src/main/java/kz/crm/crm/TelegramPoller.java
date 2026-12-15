@@ -98,7 +98,9 @@ public class TelegramPoller {
         log.info("Telegram: сообщение принято, канал {}, чат {}, новый клиент: {}",
                 channel.getId(), chatId, firstContact);
         if (firstContact) {
-            telegram.sendMessage(token, chatId, "Спасибо! Заявка принята, скоро свяжемся.");
+            String greeting = "Спасибо! Заявка принята, скоро свяжемся.";
+            telegram.sendMessage(token, chatId, greeting);
+            inbox.recordAutoReply(channel, chatId, greeting);
         }
     }
 

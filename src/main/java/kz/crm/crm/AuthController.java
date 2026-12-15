@@ -68,6 +68,7 @@ public class AuthController {
     @GetMapping("/me")
     public Map<String, Object> me(@AuthenticationPrincipal CrmUserDetails me) {
         return Map.of(
+                "id", me.getId(),
                 "login", me.getUsername(),
                 "fullName", me.getFullName(),
                 "role", me.getRole().name(),

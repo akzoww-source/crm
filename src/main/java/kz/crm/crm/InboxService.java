@@ -1,5 +1,7 @@
 package kz.crm.crm;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +12,7 @@ import java.time.LocalDateTime;
 @Service
 public class InboxService {
 
+    private static final Logger log = LoggerFactory.getLogger(InboxService.class);
     private static final String TELEGRAM_LABEL = "Telegram";
 
     private final ClientRepository clients;
@@ -17,17 +20,19 @@ public class InboxService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final ChannelRepository channels;
+    private final AppUserRepository users;
     private final TelegramApi telegram;
     private final TokenCipher cipher;
 
     public InboxService(ClientRepository clients, DealRepository deals, ConversationRepository conversations,
-                        MessageRepository messages, ChannelRepository channels,
+                        MessageRepository messages, ChannelRepository channels, AppUserRepository users,
                         TelegramApi telegram, TokenCipher cipher) {
         this.clients = clients;
         this.deals = deals;
         this.conversations = conversations;
         this.messages = messages;
         this.channels = channels;
+        this.users = users;
         this.telegram = telegram;
         this.cipher = cipher;
     }
@@ -43,14 +48,38 @@ public class InboxService {
         Conversation conversation = conversations.findByClientIdAndChannelRefId(client.getId(), channel.getId())
                 .orElseGet(() -> conversations.save(newConversation(company, client, channel)));
 
-        saveMessage(conversation, MessageDirection.IN, text);
+        saveMessage(conversation, MessageDirection.IN, text, MessageKind.MESSAGE, null);
         return firstContact;
     }
 
-    /** Отправляет ответ менеджера клиенту через бот этого диалога и сохраняет его в переписке. */
-    public Message sendReply(Long companyId, Long conversationId, String body) {
+    /** Записывает в переписку автоответ, который бот уже отправил клиенту. */
+    @Transactional
+    public void recordAutoReply(Channel channel, long chatId, String text) {
+        Long companyId = channel.getCompany().getId();
+        Client client = clients.findByCompanyIdAndTelegramChatId(companyId, chatId).orElse(null);
+        if (client == null) {
+            return;
+        }
+        Conversation conversation = conversations
+                .findByClientIdAndChannelRefId(client.getId(), channel.getId()).orElse(null);
+        if (conversation == null) {
+            return;
+        }
+        saveMessage(conversation, MessageDirection.OUT, text, MessageKind.AUTO, null);
+    }
+
+    /** Ответ клиенту или внутренняя заметка. Заметка клиенту не уходит. */
+    public Message sendReply(Long companyId, Long userId, Long conversationId, String body, boolean note) {
         Conversation conversation = conversations.findByIdAndCompanyId(conversationId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Диалог не найден"));
+        AppUser author = users.getReferenceById(userId);
+
+        if (note) {
+            Message saved = saveMessage(conversation, MessageDirection.OUT, body, MessageKind.NOTE, author);
+            log.info("Заметка в диалоге {}", conversationId);
+            return saved;
+        }
+
         Long chatId = conversation.getClient().getTelegramChatId();
         if (chatId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "У клиента нет Telegram");
@@ -69,7 +98,29 @@ public class InboxService {
         } catch (TelegramException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Telegram не принял сообщение");
         }
-        return saveMessage(conversation, MessageDirection.OUT, body);
+        Message saved = saveMessage(conversation, MessageDirection.OUT, body, MessageKind.MESSAGE, author);
+        if (conversation.getAssignee() == null) {
+            conversation.setAssignee(author);
+            conversations.save(conversation);
+        }
+        log.info("Ответ клиенту в диалоге {}", conversationId);
+        return saved;
+    }
+
+    /** Назначает ответственного. userId = null снимает назначение. */
+    public Conversation assign(Long companyId, Long conversationId, Long userId) {
+        Conversation conversation = conversations.findByIdAndCompanyId(conversationId, companyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Диалог не найден"));
+        if (userId == null) {
+            conversation.setAssignee(null);
+        } else {
+            AppUser user = users.findByIdAndCompanyId(userId, companyId)
+                    .filter(AppUser::isActive)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Сотрудник не найден"));
+            conversation.setAssignee(user);
+        }
+        log.info("Диалог {}: ответственный {}", conversationId, userId);
+        return conversations.save(conversation);
     }
 
     private Client createTelegramClient(Company company, long chatId, String name, String text) {
@@ -97,14 +148,19 @@ public class InboxService {
         return conversation;
     }
 
-    private Message saveMessage(Conversation conversation, MessageDirection direction, String body) {
+    private Message saveMessage(Conversation conversation, MessageDirection direction, String body,
+                                MessageKind kind, AppUser author) {
         Message message = new Message();
         message.setConversation(conversation);
         message.setDirection(direction);
+        message.setKind(kind);
+        message.setAuthor(author);
         message.setBody(body);
         message.setCreatedAt(LocalDateTime.now());
-        conversation.setLastMessageAt(message.getCreatedAt());
-        conversations.save(conversation);
+        if (kind != MessageKind.NOTE) {
+            conversation.setLastMessageAt(message.getCreatedAt());
+            conversations.save(conversation);
+        }
         return messages.save(message);
     }
 

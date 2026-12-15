@@ -4,67 +4,44 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Аналитика · Ortak</title>
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/ortak.css">
     <style>
         .numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
-        .number, .block { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
         .number .value { font-size: 28px; font-weight: 700; }
         .number .label { color: var(--muted); margin-top: 4px; }
         .block { margin-bottom: 16px; }
         .block h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
         .row { display: flex; align-items: center; margin-bottom: 8px; }
-        .row .name { width: 120px; }
+        .row .name { width: 130px; flex: none; }
         .row .bar { height: 16px; background: var(--accent); border-radius: 4px; min-width: 4px; }
         .row .count { margin-left: 8px; font-weight: 600; }
         @media (max-width: 700px) { .numbers { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
-<nav class="topbar">
-    <span class="brand">Ortak</span>
-    <a href="/inbox.html">Диалоги</a>
-    <a href="/board.html">Сделки</a>
-    <a href="/analytics.html" class="current">Аналитика</a>
-    <a href="/settings.html">Настройки</a>
-    <span class="spacer"></span>
-    <button class="btn" onclick="logout()">Выйти</button>
-</nav>
+<div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="content">
+        <main class="page">
+            <h1 class="pagehead">Аналитика</h1>
+            <div class="numbers" id="numbers"></div>
+            <div class="card block"><h2>Заявки по каналам</h2><div id="sources"></div></div>
+            <div class="card block"><h2>Сделки по этапам</h2><div id="statuses"></div></div>
+        </main>
+    </div>
+</div>
 
-<main class="page">
-    <div class="numbers" id="numbers"></div>
-    <div class="block"><h2>Заявки по каналам</h2><div id="sources"></div></div>
-    <div class="block"><h2>Сделки по этапам</h2><div id="statuses"></div></div>
-</main>
-
+<script src="/shell.js"></script>
 <script>
-    const STATUS_NAMES = {
-      NEW: 'Новая',
-      IN_PROGRESS: 'В работе',
-      PAID: 'Оплачена',
-      CLOSED: 'Закрыта'
-    };
+    const { $, el, getJson } = Ortak;
 
-    function csrfHeaders() {
-      const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-      return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
-    }
-
-    async function logout() {
-      await fetch('/logout', { method: 'POST', headers: csrfHeaders() });
-      location.href = '/login';
-    }
+    const STATUS_NAMES = { NEW: 'Неразобранное', IN_PROGRESS: 'В работе', PAID: 'Оплачена', CLOSED: 'Закрыта' };
 
     function addNumber(container, value, label) {
-      const box = document.createElement('div');
-      box.className = 'number';
-      const v = document.createElement('div');
-      v.className = 'value';
-      v.textContent = value;
-      const l = document.createElement('div');
-      l.className = 'label';
-      l.textContent = label;
-      box.appendChild(v);
-      box.appendChild(l);
+      const box = el('div', 'card number');
+      box.appendChild(el('div', 'value', value));
+      box.appendChild(el('div', 'label', label));
       container.appendChild(box);
     }
 
@@ -73,46 +50,26 @@
       const entries = Object.entries(data);
       const max = Math.max(1, ...entries.map(e => e[1]));
       entries.forEach(([key, count]) => {
-        const row = document.createElement('div');
-        row.className = 'row';
-
-        const name = document.createElement('div');
-        name.className = 'name';
-        name.textContent = names && names[key] ? names[key] : key;
-
-        const bar = document.createElement('div');
-        bar.className = 'bar';
+        const row = el('div', 'row');
+        row.appendChild(el('div', 'name', names && names[key] ? names[key] : key));
+        const bar = el('div', 'bar');
         bar.style.width = (count / max * 200) + 'px';
-
-        const number = document.createElement('div');
-        number.className = 'count';
-        number.textContent = count;
-
-        row.appendChild(name);
         row.appendChild(bar);
-        row.appendChild(number);
+        row.appendChild(el('div', 'count', count));
         container.appendChild(row);
       });
     }
 
-    async function load() {
-      const response = await fetch('/api/analytics');
-      if (response.redirected) {
-        location.href = '/login';
-        return;
-      }
-      const data = await response.json();
-
-      const numbers = document.getElementById('numbers');
+    (async () => {
+      const data = await getJson('/api/analytics');
+      if (!data) return;
+      const numbers = $('numbers');
       addNumber(numbers, data.totalClients, 'Клиентов');
       addNumber(numbers, data.totalDeals, 'Сделок');
       addNumber(numbers, Number(data.revenue).toLocaleString('ru-RU') + ' ₸', 'Выручка (оплачено и закрыто)');
-
-      drawBars(document.getElementById('sources'), data.bySource, null);
-      drawBars(document.getElementById('statuses'), data.byStatus, STATUS_NAMES);
-    }
-
-    load();
+      drawBars($('sources'), data.bySource, null);
+      drawBars($('statuses'), data.byStatus, STATUS_NAMES);
+    })();
 </script>
 </body>
 </html>

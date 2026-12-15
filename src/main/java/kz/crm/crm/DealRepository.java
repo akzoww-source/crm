@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface DealRepository extends JpaRepository<Deal, Long> {
     List<Deal> findAllByCompanyId(Long companyId);
+    List<Deal> findAllByCompanyIdAndClientIdOrderByIdDesc(Long companyId, Long clientId);
     Optional<Deal> findByIdAndCompanyId(Long id, Long companyId);
 }

@@ -1,5 +1,7 @@
 package kz.crm.crm;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +18,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/deals")
 public class DealController {
+
 
     private final DealRepository repository;
 
@@ -51,7 +54,15 @@ public class DealController {
         deal.setAmount(amount);
         return repository.save(deal);
     }
-
+    @DeleteMapping("/{id}")
+    public Map<String, Object> delete(@PathVariable Long id, @AuthenticationPrincipal CrmUserDetails me) {
+        Deal deal = find(id, me);
+        if (deal.getStatus() != DealStatus.NEW) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Удалить можно только неразобранную сделку");
+        }
+        repository.delete(deal);
+        return Map.of("ok", true);
+    }
     private Deal find(Long id, CrmUserDetails me) {
         return repository.findByIdAndCompanyId(id, me.getCompanyId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сделка не найдена"));

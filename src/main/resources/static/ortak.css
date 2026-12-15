@@ -7,9 +7,36 @@
   --side: #243B53;
   --in: #EFE9DF;
   --line: #E5DED2;
+  --ok-bg: #e7f3ea;
+  --ok-ink: #1f6b3a;
+  --err-bg: #fde8e4;
+  --err-ink: #9b2c1a;
+  --note-bg: #fff6d6;
+  --note-line: #e0b100;
+  --sidebar-w: 236px;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #12161c;
+  --surface: #1b212a;
+  --ink: #e8eaed;
+  --muted: #9aa3af;
+  --accent: #e0603a;
+  --side: #0d1116;
+  --in: #262e39;
+  --line: #2b3441;
+  --ok-bg: #16301f;
+  --ok-ink: #7bd69a;
+  --err-bg: #3a1c17;
+  --err-ink: #f1a393;
+  --note-bg: #3a3217;
+  --note-line: #c9a227;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -18,33 +45,101 @@ body {
   color: var(--ink);
 }
 
-.topbar {
+.muted { color: var(--muted); }
+
+/* ---------- оболочка ---------- */
+.shell { display: flex; min-height: 100vh; }
+.content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.page { padding: 24px; width: 100%; }
+.pagehead { margin: 0 0 16px; font-size: 24px; }
+
+.sidebar {
+  width: var(--sidebar-w);
+  flex: none;
   background: var(--side);
   color: #fff;
-  padding: 12px 20px;
   display: flex;
-  gap: 20px;
-  align-items: center;
+  flex-direction: column;
+  padding: 16px 12px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 40;
 }
-.topbar .brand { font-size: 18px; font-weight: 700; margin-right: 12px; }
-.topbar a { color: #fff; opacity: .8; text-decoration: none; }
-.topbar a:hover, .topbar a.current { opacity: 1; }
-.topbar .spacer { flex: 1; }
+.sidebar .brand { font-size: 22px; font-weight: 700; padding: 4px 10px 2px; }
+.sidebar .company { font-size: 12px; opacity: .65; padding: 0 10px 16px; min-height: 28px; overflow-wrap: anywhere; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
 
+.nav a, .navbtn {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 10px;
+  border: none; border-radius: 10px;
+  background: transparent; color: #fff; opacity: .75;
+  font: inherit; font-size: 15px; text-align: left;
+  text-decoration: none; cursor: pointer;
+}
+.nav a:hover, .navbtn:hover { opacity: 1; background: rgba(255, 255, 255, .08); }
+.nav a.current { opacity: 1; background: rgba(255, 255, 255, .14); font-weight: 600; }
+
+.sidebar .bottom {
+  margin-top: auto; padding-top: 16px;
+  display: flex; flex-direction: column; gap: 2px;
+  border-top: 1px solid rgba(255, 255, 255, .1);
+}
+.sidebar .user { padding: 8px 10px; font-size: 13px; opacity: .8; overflow-wrap: anywhere; }
+
+.icon {
+  width: 20px; height: 20px; flex: none;
+  stroke: currentColor; fill: none; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+
+.mobilebar { display: none; }
+.scrim { display: none; }
+
+/* ---------- элементы ---------- */
 .btn {
   display: inline-block;
-  padding: 6px 12px;
-  font-size: 14px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-  text-decoration: none;
+  padding: 6px 12px; font-size: 14px; font-family: inherit;
+  color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px;
+  cursor: pointer; text-decoration: none;
 }
 .btn:hover { background: var(--in); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.topbar .btn { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .4); }
-.topbar .btn:hover { background: rgba(255, 255, 255, .12); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .6; cursor: default; }
 
-.page { padding: 20px; }
+input, select, textarea {
+  font-family: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+input::placeholder, textarea::placeholder { color: var(--muted); }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+/* ---------- телефон ---------- */
+@media (max-width: 800px) {
+  .sidebar {
+    position: fixed; left: 0; top: 0;
+    transform: translateX(-100%);
+    transition: transform .2s;
+  }
+  .sidebar.open { transform: none; }
+  .mobilebar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px;
+    background: var(--side); color: #fff;
+    position: sticky; top: 0; z-index: 30;
+  }
+  .mobilebar .brand { font-weight: 700; font-size: 18px; }
+  .mobilebar button { background: transparent; border: none; color: #fff; padding: 4px; cursor: pointer; }
+  .scrim.show { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 35; }
+  .page { padding: 16px; }
+}
